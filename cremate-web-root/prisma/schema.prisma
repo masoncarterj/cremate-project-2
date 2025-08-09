@@ -1,0 +1,98 @@
+
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+
+enum Role { ADMIN FUNERAL_HOME }
+enum PaymentStatus { PENDING PAID REFUNDED FAILED }
+enum IntakeStatus { STARTED AWAITING_SIGNATURE AWAITING_PAYMENT ORDERING FULFILLED ON_HOLD }
+enum FileKind { DEATH_CERTIFICATE ID_FRONT ID_BACK AUTHORIZATION_ADDITIONAL OTHER }
+
+model FuneralHome {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  email         String
+  address1      String?
+  address2      String?
+  city          String?
+  state         String?
+  zip           String?
+  users         User[]
+  intakes       Intake[]
+  payouts       Payout[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  role          Role     @default(FUNERAL_HOME)
+  funeralHomeId String?
+  funeralHome   FuneralHome? @relation(fields: [funeralHomeId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Intake {
+  id               String   @id @default(cuid())
+  funeralHomeId    String
+  funeralHome      FuneralHome @relation(fields: [funeralHomeId], references: [id])
+  arrangerName     String
+  arrangerEmail    String
+  arrangerPhone    String
+  decedentName     String
+  decedentDOB      DateTime?
+  decedentDOD      DateTime?
+  state            String
+  urnSku           String?
+  urnPersonalization Json?
+  agreementVersion String
+  agreementSigned  Boolean  @default(false)
+  paymentStatus    PaymentStatus @default(PENDING)
+  paymentIntentId  String?
+  amountCents      Int
+  status           IntakeStatus @default(STARTED)
+  files            File[]
+  witnesses        Witness[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Witness {
+  id        String   @id @default(cuid())
+  intakeId  String
+  intake    Intake   @relation(fields: [intakeId], references: [id])
+  name      String
+  email     String?
+  signedAt  DateTime?
+  signatureStorageKey String?
+}
+
+model File {
+  id         String   @id @default(cuid())
+  intakeId   String
+  intake     Intake   @relation(fields: [intakeId], references: [id])
+  kind       FileKind
+  url        String
+  storageKey String
+  uploadedAt DateTime @default(now())
+}
+
+model Payout {
+  id            String   @id @default(cuid())
+  funeralHomeId String
+  funeralHome   FuneralHome @relation(fields: [funeralHomeId], references: [id])
+  periodStart   DateTime
+  periodEnd     DateTime
+  amountCents   Int
+  currency      String   @default("usd")
+  status        PayoutStatus @default(CALCULATED)
+  method        String?
+  externalRef   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+enum PayoutStatus { CALCULATED SENT FAILED }
